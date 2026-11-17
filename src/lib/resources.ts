@@ -5,11 +5,13 @@ import { pool } from "../db/pool.js";
 export type ResourceConfig = {
   table: string;
   columns: Record<string, string>;
+  readOnlyColumns?: Record<string, string>;
   schema: z.ZodObject<z.ZodRawShape>;
 };
 
 function selectList(config: ResourceConfig) {
-  return ["id", ...Object.entries(config.columns).map(([apiKey, column]) => `${column} AS ${apiKey}`)].join(", ");
+  const columns = { ...config.columns, ...config.readOnlyColumns };
+  return ["id", ...Object.entries(columns).map(([apiKey, column]) => `${column} AS ${apiKey}`)].join(", ");
 }
 
 export async function listRows(config: ResourceConfig) {

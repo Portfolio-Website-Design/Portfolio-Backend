@@ -11,7 +11,7 @@ const extensions: Record<string, string> = {
   "image/webp": ".webp",
 };
 
-export const photoUpload = multer({
+export const imageUpload = multer({
   storage: multer.diskStorage({
     destination: UPLOAD_DIR,
     filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${extensions[file.mimetype]}`),

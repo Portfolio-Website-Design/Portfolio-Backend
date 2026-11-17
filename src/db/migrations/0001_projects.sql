@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS projects (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  description TEXT NOT NULL,
+  objectives TEXT NOT NULL,
+  stack JSON NOT NULL,
+  features JSON NOT NULL,
+  details JSON NOT NULL,
+  github_url VARCHAR(255) NULL,
+  image_url VARCHAR(255) NULL,
+  sort_order INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

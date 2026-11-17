@@ -35,6 +35,44 @@ export const skillsResource: ResourceConfig = {
   }),
 };
 
+const jsonList = (maxItems: number, maxLength: number) =>
+  z.array(z.string().trim().min(1).max(maxLength)).max(maxItems).transform((items) => JSON.stringify(items));
+
+export const projectsResource: ResourceConfig = {
+  table: "projects",
+  columns: {
+    title: "title",
+    description: "description",
+    objectives: "objectives",
+    stack: "stack",
+    features: "features",
+    details: "details",
+    githubUrl: "github_url",
+    sortOrder: "sort_order",
+  },
+  readOnlyColumns: {
+    imageUrl: "image_url",
+  },
+  schema: z.object({
+    title: z.string().trim().min(1).max(150),
+    description: z.string().trim().min(1).max(5000),
+    objectives: z.string().trim().max(3000),
+    stack: jsonList(30, 50),
+    features: jsonList(30, 300),
+    details: z
+      .array(z.object({ label: z.string().trim().min(1).max(100), value: z.string().trim().min(1).max(500) }))
+      .max(20)
+      .transform((items) => JSON.stringify(items)),
+    githubUrl: z
+      .string()
+      .trim()
+      .max(255)
+      .refine((url) => url === "" || /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\/\S*)?$/i.test(url), "Le lien doit pointer vers un dépôt GitHub")
+      .transform((url) => url || null),
+    sortOrder,
+  }),
+};
+
 export const educationResource: ResourceConfig = {
   table: "education",
   columns: {

@@ -40,6 +40,24 @@ const skillCategories: Array<[string, string[]]> = [
   ["Outils", ["Visual Paradigm", "VS Code", "Postman", "Git/GitHub/GitLab"]],
 ];
 
+const projects: Array<[string, string, string[]]> = [
+  [
+    "Transport maritime",
+    "Plateforme complète de gestion du transport maritime : réservation de cargaisons, suivi des navires et facturation.",
+    ["React", "TypeScript", "Tailwind CSS", "Node.js", "Express", "MongoDB", "Redux Toolkit", "Figma"],
+  ],
+  [
+    "AESN Fianarantsoa",
+    "Site vitrine d'une association d'étudiants solidaires et natifs d'Antalaha, présentant ses activités.",
+    ["React", "TypeScript", "Tailwind CSS"],
+  ],
+  [
+    "Natura Vanilla",
+    "Site vitrine d'une entreprise spécialisée dans la production et la vente de vanille naturelle à Madagascar.",
+    ["HTML", "CSS", "JavaScript", "Tailwind CSS"],
+  ],
+];
+
 const education = [
   ["Master professionnel et ingénieur en informatique", "École Nationale de l'Informatique (ENI), Madagascar", "Spécialisation en génie logiciel et bases de données", "2025"],
   ["Licence professionnelle en informatique", "École Nationale de l'Informatique (ENI), Madagascar", "Formation approfondie en développement logiciel", "2023"],
@@ -67,6 +85,13 @@ async function main() {
     await seedIfEmpty("education", async () => {
       await pool.query("INSERT INTO education (degree, school, description, period, sort_order) VALUES ?",
         [education.map(([degree, school, description, period], index) => [degree, school, description, period, index])]);
+    });
+
+    await seedIfEmpty("projects", async () => {
+      await pool.query(
+        "INSERT INTO projects (title, description, objectives, stack, features, details, github_url, sort_order) VALUES ?",
+        [projects.map(([title, description, stack], index) => [title, description, "", JSON.stringify(stack), "[]", "[]", null, index])],
+      );
     });
   } finally {
     await pool.end();
