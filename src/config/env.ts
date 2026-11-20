@@ -28,5 +28,7 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-export const CORS_ORIGINS = env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
+export const CORS_ORIGINS = env.CORS_ORIGIN.split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 export const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");

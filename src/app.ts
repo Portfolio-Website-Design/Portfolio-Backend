@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { CORS_ORIGINS, UPLOAD_DIR } from "./config/env.js";
+import { pool } from "./db/pool.js";
 import { requireAuth } from "./middleware/auth.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 import { adminRouter } from "./routes/admin.routes.js";
@@ -17,6 +18,15 @@ export function createApp() {
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
+  });
+  app.get("/api/health/db", async (_req, res) => {
+    try {
+      await pool.query("SELECT 1");
+      res.json({ status: "ok", database: "connected" });
+    } catch (error) {
+      console.error("Health DB", error);
+      res.status(503).json({ status: "error", database: "unreachable" });
+    }
   });
   app.use("/api/auth", authRouter);
   app.use("/api/portfolio", publicRouter);
