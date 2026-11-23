@@ -48,6 +48,7 @@ export const projectsResource: ResourceConfig = {
     features: "features",
     details: "details",
     githubUrl: "github_url",
+    liveUrl: "live_url",
     sortOrder: "sort_order",
   },
   readOnlyColumns: {
@@ -68,6 +69,22 @@ export const projectsResource: ResourceConfig = {
       .trim()
       .max(255)
       .refine((url) => url === "" || /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\/\S*)?$/i.test(url), "Le lien doit pointer vers un dépôt GitHub")
+      .transform((url) => url || null),
+    liveUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .optional()
+      .default("")
+      .refine((url) => {
+        if (!url) return true;
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      }, "Le lien du projet doit être une URL HTTP ou HTTPS")
       .transform((url) => url || null),
     sortOrder,
   }),
