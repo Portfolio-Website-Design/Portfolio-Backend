@@ -1,0 +1,3 @@
+ALTER TABLE profile
+  ADD COLUMN photo_data LONGBLOB NULL,
+  ADD COLUMN photo_mime VARCHAR(100) NULL;

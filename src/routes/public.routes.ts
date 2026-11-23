@@ -17,6 +17,44 @@ const contactSchema = z.object({
 
 export const publicRouter = Router();
 
+const projectIdSchema = z.coerce.number().int().positive().max(4294967295);
+const imageIdSchema = z.string().uuid().transform((id) => id.toLowerCase());
+const imageUrl = (id: string) => `/api/portfolio/images/${id}`;
+
+publicRouter.get("/profile/photo/:version", async (req, res) => {
+  const version = req.params.version;
+  if (!z.string().uuid().safeParse(version).success) throw new HttpError(404, "Image introuvable");
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT photo_url, photo_data, photo_mime FROM profile WHERE id = 1",
+  );
+  const photo = rows[0];
+  if (!photo || photo.photo_url !== `/api/portfolio/profile/photo/${version}` || !photo.photo_data || !photo.photo_mime) {
+    throw new HttpError(404, "Image introuvable");
+  }
+  res.set({ "Content-Type": String(photo.photo_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+  res.send(photo.photo_data);
+});
+
+publicRouter.get("/images/:id", async (req, res) => {
+  const id = imageIdSchema.parse(req.params.id);
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT image_data, image_mime FROM project_images WHERE id = ?", [id],
+  );
+  if (!rows[0]) throw new HttpError(404, "Image introuvable");
+  res.set({ "Content-Type": String(rows[0].image_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+  res.send(rows[0].image_data);
+});
+
+publicRouter.get("/projects/:id/images", async (req, res) => {
+  const id = projectIdSchema.parse(req.params.id);
+  const [projects] = await pool.query<RowDataPacket[]>("SELECT id FROM projects WHERE id = ?", [id]);
+  if (!projects[0]) throw new HttpError(404, "Projet introuvable");
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM project_images WHERE project_id = ? ORDER BY insertion_order ASC", [id],
+  );
+  res.json(rows.map((row) => ({ id: String(row.id), url: imageUrl(String(row.id)) })));
+});
+
 publicRouter.post("/contact", async (req, res) => {
   const data = contactSchema.parse(req.body);
 
@@ -63,7 +101,7 @@ publicRouter.get("/", async (_req, res) => {
 });
 
 publicRouter.get("/projects/:id", async (req, res) => {
-  const id = z.coerce.number().int().positive().parse(req.params.id);
+  const id = projectIdSchema.parse(req.params.id);
   const project = await findRow(projectsResource, id);
   if (!project) throw new HttpError(404, "Projet introuvable");
   res.json(project);

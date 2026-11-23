@@ -1,15 +1,69 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { pool } from "../db/pool.js";
 import { z } from "zod";
 import { cleanHeaderValue, contactRecipient, sendEmail } from "../lib/email.js";
 import { HttpError } from "../lib/http-error.js";
 import { educationResource, experiencesResource, projectsResource, skillsResource } from "../lib/definitions.js";
 import { findRow } from "../lib/resources.js";
-import { imageUpload, removeUploadedFile } from "../lib/upload.js";
+import { imageUpload, imageUploadMany, removeUploadedFile, validateUploadedImage } from "../lib/upload.js";
 import { createCrudRouter } from "./crud.routes.js";
 
 export const adminRouter = Router();
+
+const projectIdSchema = z.coerce.number().int().positive().max(4294967295);
+const imageIdSchema = z.string().uuid().transform((id) => id.toLowerCase());
+const imageUrl = (id: string) => `/api/portfolio/images/${id}`;
+
+async function inTransaction<T>(work: (connection: PoolConnection) => Promise<T>): Promise<T> {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function removeLegacyFile(url: string | null) {
+  try {
+    await removeUploadedFile(url);
+  } catch (error) {
+    // The database has already committed. Do not report the successful write as failed.
+    console.error("Impossible de supprimer l'ancien fichier", error);
+  }
+}
+
+async function lockProject(connection: PoolConnection, id: number) {
+  const [rows] = await connection.query<RowDataPacket[]>(
+    "SELECT image_url FROM projects WHERE id = ? FOR UPDATE", [id],
+  );
+  if (!rows[0]) throw new HttpError(404, "Projet introuvable");
+  return (rows[0].image_url as string | null) ?? null;
+}
+
+async function addProjectImages(projectId: number, files: Express.Multer.File[]) {
+  const images = files.map((file) => ({ file, id: randomUUID() }));
+  await inTransaction(async (connection) => {
+    const cover = await lockProject(connection, projectId);
+    for (const { file, id } of images) {
+      await connection.query(
+        "INSERT INTO project_images (id, project_id, image_data, image_mime) VALUES (?, ?, ?, ?)",
+        [id, projectId, file.buffer, file.mimetype],
+      );
+    }
+    if (!cover && images[0]) {
+      await connection.query("UPDATE projects SET image_url = ? WHERE id = ?", [imageUrl(images[0].id), projectId]);
+    }
+  });
+  return images.map(({ id }) => ({ id, url: imageUrl(id) }));
+}
 
 async function currentPhotoUrl() {
   const [rows] = await pool.query<RowDataPacket[]>("SELECT photo_url FROM profile WHERE id = 1");
@@ -40,31 +94,62 @@ adminRouter.get("/profile", async (_req, res) => {
 });
 
 adminRouter.put("/profile/photo", imageUpload.single("photo"), async (req, res) => {
-  if (!req.file) throw new HttpError(400, "Aucune image fournie");
-
-  const newPhotoUrl = `/uploads/${req.file.filename}`;
-  const previousPhotoUrl = await currentPhotoUrl();
-  await pool.query("UPDATE profile SET photo_url = ? WHERE id = 1", [newPhotoUrl]);
-  await removeUploadedFile(previousPhotoUrl);
-
-  res.json({ photoUrl: newPhotoUrl });
+  const file = validateUploadedImage(req.file);
+  const photoUrl = `/api/portfolio/profile/photo/${randomUUID()}`;
+  const previousPhotoUrl = await inTransaction(async (connection) => {
+    const [rows] = await connection.query<RowDataPacket[]>("SELECT photo_url FROM profile WHERE id = 1 FOR UPDATE");
+    await connection.query(
+      `INSERT INTO profile (id, photo_url, photo_data, photo_mime) VALUES (1, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE photo_url = VALUES(photo_url), photo_data = VALUES(photo_data), photo_mime = VALUES(photo_mime)`,
+      [photoUrl, file.buffer, file.mimetype],
+    );
+    return (rows[0]?.photo_url as string | null) ?? null;
+  });
+  await removeLegacyFile(previousPhotoUrl);
+  res.json({ photoUrl });
 });
 
-adminRouter.put("/projects/:id/image", imageUpload.single("image"), async (req, res) => {
-  const id = z.coerce.number().int().positive().parse(req.params.id);
-  if (!req.file) throw new HttpError(400, "Aucune image fournie");
+adminRouter.post("/projects/:id/images", imageUploadMany.array("images"), async (req, res) => {
+  const id = projectIdSchema.parse(req.params.id);
+  const files = Array.isArray(req.files) ? req.files : [];
+  if (files.length === 0) throw new HttpError(400, "Aucune image fournie");
+  files.forEach((file) => validateUploadedImage(file));
+  res.status(201).json(await addProjectImages(id, files));
+});
 
-  const project = await findRow(projectsResource, id);
-  const newImageUrl = `/uploads/${req.file.filename}`;
-  if (!project) {
-    await removeUploadedFile(newImageUrl);
-    throw new HttpError(404, "Élément introuvable");
-  }
+adminRouter.put("/projects/:id/cover/:imageId", async (req, res) => {
+  const projectId = projectIdSchema.parse(req.params.id);
+  const id = imageIdSchema.parse(req.params.imageId);
+  await inTransaction(async (connection) => {
+    await lockProject(connection, projectId);
+    const [rows] = await connection.query<RowDataPacket[]>(
+      "SELECT id FROM project_images WHERE id = ? AND project_id = ?", [id, projectId],
+    );
+    if (!rows[0]) throw new HttpError(404, "Image introuvable");
+    await connection.query("UPDATE projects SET image_url = ? WHERE id = ?", [imageUrl(id), projectId]);
+  });
+  res.json(await findRow(projectsResource, projectId));
+});
 
-  await pool.query("UPDATE projects SET image_url = ? WHERE id = ?", [newImageUrl, id]);
-  await removeUploadedFile(project.imageUrl as string | null);
-
-  res.json(await findRow(projectsResource, id));
+adminRouter.delete("/projects/:id/images/:imageId", async (req, res) => {
+  const projectId = projectIdSchema.parse(req.params.id);
+  const id = imageIdSchema.parse(req.params.imageId);
+  await inTransaction(async (connection) => {
+    const cover = await lockProject(connection, projectId);
+    const [result] = await connection.query<ResultSetHeader>(
+      "DELETE FROM project_images WHERE id = ? AND project_id = ?", [id, projectId],
+    );
+    if (!result.affectedRows) throw new HttpError(404, "Image introuvable");
+    if (cover === imageUrl(id)) {
+      const [rows] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM project_images WHERE project_id = ? ORDER BY insertion_order ASC LIMIT 1", [projectId],
+      );
+      await connection.query("UPDATE projects SET image_url = ? WHERE id = ?", [
+        rows[0] ? imageUrl(String(rows[0].id)) : null, projectId,
+      ]);
+    }
+  });
+  res.status(204).end();
 });
 
 adminRouter.get("/messages", async (_req, res) => {
@@ -113,5 +198,8 @@ adminRouter.use("/skills", createCrudRouter(skillsResource, "Cette compétence e
 adminRouter.use("/education", createCrudRouter(educationResource, "Cette formation existe déjà"));
 adminRouter.use(
   "/projects",
-  createCrudRouter(projectsResource, "Ce projet existe déjà", (row) => removeUploadedFile(row.imageUrl as string | null)),
+  createCrudRouter(projectsResource, "Ce projet existe déjà", async (row) => {
+    await pool.query("DELETE FROM project_images WHERE project_id = ?", [row.id]);
+    await removeLegacyFile(row.imageUrl as string | null);
+  }),
 );
