@@ -31,7 +31,7 @@ publicRouter.get("/profile/photo/:version", async (req, res) => {
   if (!photo || photo.photo_url !== `/api/portfolio/profile/photo/${version}` || !photo.photo_data || !photo.photo_mime) {
     throw new HttpError(404, "Image introuvable");
   }
-  res.set({ "Content-Type": String(photo.photo_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+  res.set({ "Content-Type": String(photo.photo_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600, immutable" });
   res.send(photo.photo_data);
 });
 
@@ -41,7 +41,7 @@ publicRouter.get("/images/:id", async (req, res) => {
     "SELECT image_data, image_mime FROM project_images WHERE id = ?", [id],
   );
   if (!rows[0]) throw new HttpError(404, "Image introuvable");
-  res.set({ "Content-Type": String(rows[0].image_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+  res.set({ "Content-Type": String(rows[0].image_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600, immutable" });
   res.send(rows[0].image_data);
 });
 
@@ -83,8 +83,8 @@ publicRouter.post("/contact", async (req, res) => {
 });
 
 publicRouter.get("/", async (_req, res) => {
-  const [profileRows] = await pool.query<RowDataPacket[]>("SELECT photo_url FROM profile WHERE id = 1");
-  const [experiences, skills, education, projects] = await Promise.all([
+  const [[profileRows], experiences, skills, education, projects] = await Promise.all([
+    pool.query<RowDataPacket[]>("SELECT photo_url FROM profile WHERE id = 1"),
     listRows(experiencesResource),
     listRows(skillsResource),
     listRows(educationResource),
