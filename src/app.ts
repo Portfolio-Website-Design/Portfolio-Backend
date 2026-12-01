@@ -12,7 +12,14 @@ export function createApp() {
   const app = express();
   app.disable("x-powered-by");
 
-  app.use(cors({ origin: CORS_ORIGINS, allowedHeaders: ["Content-Type", "Authorization"] }));
+app.use(cors({
+  origin: [
+    "https://theophile-developpeur-full-stack.vercel.app"
+  ],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true
+}));
   app.use(express.json({ limit: "100kb" }));
   app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", dotfiles: "deny", index: false }));
 
