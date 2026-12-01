@@ -1,29 +1,40 @@
 import { mkdirSync } from "node:fs";
 import { env, UPLOAD_DIR } from "./config/env.js";
+import { startDatabaseKeepAlive, stopDatabaseKeepAlive } from "./db/keep-alive.js";
 import { pool } from "./db/pool.js";
 import { createApp } from "./app.js";
 
 mkdirSync(UPLOAD_DIR, { recursive: true });
 
-createApp().listen(env.PORT, () => {
+const server = createApp().listen(env.PORT, () => {
   console.log(`API démarrée sur http://localhost:${env.PORT}`);
+  startDatabaseKeepAlive();
 });
 
-let pingInProgress = false;
-const pingDatabase = async () => {
-  if (pingInProgress) return;
+let shuttingDown = false;
 
-  pingInProgress = true;
-  try {
-    await pool.query("SELECT 1");
-  } catch (error) {
-    console.error("Ping automatique MySQL échoué", error);
-  } finally {
-    pingInProgress = false;
-  }
-};
+function shutdown(signal: NodeJS.Signals): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
 
-void pingDatabase();
-setInterval(() => {
-  void pingDatabase();
-}, 1000).unref();
+  console.log(`[SERVER] ${signal} received; shutting down`);
+  stopDatabaseKeepAlive();
+
+  server.close((error) => {
+    if (error) {
+      console.error("[SERVER] HTTP shutdown error:", error);
+      process.exitCode = 1;
+    }
+
+    void pool.end().then(
+      () => console.log("[SERVER] MySQL pool closed"),
+      (poolError) => {
+        console.error("[SERVER] MySQL pool shutdown error:", poolError);
+        process.exitCode = 1;
+      },
+    );
+  });
+}
+
+process.once("SIGINT", () => shutdown("SIGINT"));
+process.once("SIGTERM", () => shutdown("SIGTERM"));

@@ -5,6 +5,7 @@ import { z } from "zod";
 const envSchema = z.object({
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().int().positive().default(3306),
+  DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
   DB_NAME: z.string().min(1),
