@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { RowDataPacket } from "mysql2/promise";
+import type { QueryResultRow } from "pg";
 import { z } from "zod";
 import { HttpError } from "../lib/http-error.js";
 import type { ResourceConfig } from "../lib/resources.js";
@@ -8,13 +8,13 @@ import { deleteRow, findRow, insertRow, listRows, updateRow } from "../lib/resou
 const idSchema = z.coerce.number().int().positive();
 
 function isDuplicateEntry(error: unknown) {
-  return typeof error === "object" && error !== null && (error as { code?: string }).code === "ER_DUP_ENTRY";
+  return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
 export function createCrudRouter(
   config: ResourceConfig,
   duplicateMessage: string,
-  onDeleted?: (row: RowDataPacket) => Promise<void>,
+  onDeleted?: (row: QueryResultRow) => Promise<void>,
 ) {
   const router = Router();
 

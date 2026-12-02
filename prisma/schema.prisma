@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  admin
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique(map: "uq_users_email") @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  fullName     String    @map("full_name") @db.VarChar(150)
+  role         UserRole  @default(admin)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("users")
+}
+
+model Profile {
+  id        Int       @id @db.SmallInt
+  photoUrl  String?   @map("photo_url") @db.VarChar(500)
+  photoData Bytes?   @map("photo_data") @db.ByteA
+  photoMime String?   @map("photo_mime") @db.VarChar(100)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("profile")
+}
+
+model Experience {
+  id          Int      @id @default(autoincrement())
+  company     String   @db.VarChar(150)
+  role        String   @db.VarChar(150)
+  description String   @db.Text
+  period      String   @db.VarChar(50)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@index([sortOrder], map: "idx_experiences_sort_order")
+  @@map("experiences")
+}
+
+model Skill {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  category  String   @db.VarChar(100)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@unique([category, name], map: "uq_skills_category_name")
+  @@index([sortOrder], map: "idx_skills_sort_order")
+  @@map("skills")
+}
+
+model Education {
+  id          Int      @id @default(autoincrement())
+  degree      String   @db.VarChar(200)
+  school      String   @db.VarChar(200)
+  description String   @db.Text
+  period      String   @db.VarChar(50)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@index([sortOrder], map: "idx_education_sort_order")
+  @@map("education")
+}
+
+model Project {
+  id           Int           @id @default(autoincrement())
+  title        String        @db.VarChar(150)
+  description  String        @db.Text
+  objectives   String        @db.Text
+  stack        Json          @db.JsonB
+  features     Json          @db.JsonB
+  details      Json          @db.JsonB
+  githubUrl    String?       @map("github_url") @db.VarChar(255)
+  liveUrl      String?       @map("live_url") @db.VarChar(2048)
+  imageUrl     String?       @map("image_url") @db.VarChar(255)
+  sortOrder    Int           @default(0) @map("sort_order")
+  images       ProjectImage[]
+
+  @@map("projects")
+}
+
+model ContactMessage {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(100)
+  phone     String?   @db.VarChar(30)
+  email     String    @db.VarChar(255)
+  subject   String?   @db.VarChar(200)
+  message   String    @db.Text
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  repliedAt DateTime? @map("replied_at") @db.Timestamp(0)
+
+  @@map("contact_messages")
+}
+
+model ProjectImage {
+  id             String   @id @db.Char(36)
+  projectId      Int      @map("project_id")
+  imageData      Bytes    @map("image_data") @db.ByteA
+  imageMime      String   @map("image_mime") @db.VarChar(100)
+  insertionOrder BigInt   @unique(map: "uq_project_images_order") @default(autoincrement()) @map("insertion_order")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, insertionOrder], map: "idx_project_images_project")
+  @@map("project_images")
+}
+
+model SchemaMigration {
+  name      String   @id @db.VarChar(255)
+  appliedAt DateTime @default(now()) @map("applied_at") @db.Timestamp(0)
+
+  @@map("schema_migrations")
+}

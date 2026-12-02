@@ -27,9 +27,9 @@ function shutdown(signal: NodeJS.Signals): void {
     }
 
     void pool.end().then(
-      () => console.log("[SERVER] MySQL pool closed"),
+      () => console.log("[SERVER] PostgreSQL pool closed"),
       (poolError) => {
-        console.error("[SERVER] MySQL pool shutdown error:", poolError);
+        console.error("[SERVER] PostgreSQL pool shutdown error:", poolError);
         process.exitCode = 1;
       },
     );

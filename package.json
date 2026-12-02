@@ -9,10 +9,11 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/db-retry.test.ts",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:migrate": "prisma7 migrate deploy",
+    "db:seed": "prisma7 db seed"
   },
   "dependencies": {
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -20,14 +21,18 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.0",
     "mysql2": "^3.24.6",
+    "pg": "^8.23.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@prisma/prisma7": "^7.10.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^1.4.13",
     "@types/node": "^22.20.5",
+    "@types/pg": "^8.23.1",
+    "prisma": "^8.0.0-rc.36",
     "tsx": "^4.19.2",
     "typescript": "^5.8.3"
   }

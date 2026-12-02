@@ -1,7 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
-import type { RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { pool } from "../db/pool.js";
@@ -19,8 +18,8 @@ export const authRouter = Router();
 
 authRouter.post("/login", async (req, res) => {
   const { email, password } = loginSchema.parse(req.body);
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT id, email, full_name, password_hash FROM users WHERE email = ? LIMIT 1",
+  const { rows } = await pool.query(
+    "SELECT id, email, full_name, password_hash FROM users WHERE email = $1 LIMIT 1",
     [email],
   );
   const user = rows[0];
@@ -42,8 +41,8 @@ authRouter.post("/login", async (req, res) => {
 });
 
 authRouter.get("/me", requireAuth, async (_req, res) => {
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT id, email, full_name FROM users WHERE id = ? LIMIT 1",
+  const { rows } = await pool.query(
+    "SELECT id, email, full_name FROM users WHERE id = $1 LIMIT 1",
     [res.locals.userId],
   );
   const user = rows[0];

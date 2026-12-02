@@ -1,5 +1,4 @@
 import { Router } from "express";
-import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { cleanHeaderValue, contactNotificationHtml, contactRecipient, sendEmail } from "../lib/email.js";
@@ -17,14 +16,14 @@ const contactSchema = z.object({
 
 export const publicRouter = Router();
 
-const projectIdSchema = z.coerce.number().int().positive().max(4294967295);
+const projectIdSchema = z.coerce.number().int().positive().max(2147483647);
 const imageIdSchema = z.string().uuid().transform((id) => id.toLowerCase());
 const imageUrl = (id: string) => `/api/portfolio/images/${id}`;
 
 publicRouter.get("/profile/photo/:version", async (req, res) => {
   const version = req.params.version;
   if (!z.string().uuid().safeParse(version).success) throw new HttpError(404, "Image introuvable");
-  const [rows] = await pool.query<RowDataPacket[]>(
+  const { rows } = await pool.query(
     "SELECT photo_url, photo_data, photo_mime FROM profile WHERE id = 1",
   );
   const photo = rows[0];
@@ -37,8 +36,8 @@ publicRouter.get("/profile/photo/:version", async (req, res) => {
 
 publicRouter.get("/images/:id", async (req, res) => {
   const id = imageIdSchema.parse(req.params.id);
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT image_data, image_mime FROM project_images WHERE id = ?", [id],
+  const { rows } = await pool.query(
+    "SELECT image_data, image_mime FROM project_images WHERE id = $1", [id],
   );
   if (!rows[0]) throw new HttpError(404, "Image introuvable");
   res.set({ "Content-Type": String(rows[0].image_mime), "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600, immutable" });
@@ -47,10 +46,10 @@ publicRouter.get("/images/:id", async (req, res) => {
 
 publicRouter.get("/projects/:id/images", async (req, res) => {
   const id = projectIdSchema.parse(req.params.id);
-  const [projects] = await pool.query<RowDataPacket[]>("SELECT id FROM projects WHERE id = ?", [id]);
+  const { rows: projects } = await pool.query("SELECT id FROM projects WHERE id = $1", [id]);
   if (!projects[0]) throw new HttpError(404, "Projet introuvable");
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT id FROM project_images WHERE project_id = ? ORDER BY insertion_order ASC", [id],
+  const { rows } = await pool.query(
+    "SELECT id FROM project_images WHERE project_id = $1 ORDER BY insertion_order ASC", [id],
   );
   res.json(rows.map((row) => ({ id: String(row.id), url: imageUrl(String(row.id)) })));
 });
@@ -58,8 +57,8 @@ publicRouter.get("/projects/:id/images", async (req, res) => {
 publicRouter.post("/contact", async (req, res) => {
   const data = contactSchema.parse(req.body);
 
-  await pool.query<ResultSetHeader>(
-    "INSERT INTO contact_messages (name, phone, email, subject, message) VALUES (?, ?, ?, ?, ?)",
+  await pool.query(
+    "INSERT INTO contact_messages (name, phone, email, subject, message) VALUES ($1, $2, $3, $4, $5)",
     [data.name, data.phone || null, data.email, data.subject || null, data.message],
   );
 
@@ -83,8 +82,8 @@ publicRouter.post("/contact", async (req, res) => {
 });
 
 publicRouter.get("/", async (_req, res) => {
-  const [[profileRows], experiences, skills, education, projects] = await Promise.all([
-    pool.query<RowDataPacket[]>("SELECT photo_url FROM profile WHERE id = 1"),
+  const [{ rows: profileRows }, experiences, skills, education, projects] = await Promise.all([
+    pool.query("SELECT photo_url FROM profile WHERE id = 1"),
     listRows(experiencesResource),
     listRows(skillsResource),
     listRows(educationResource),

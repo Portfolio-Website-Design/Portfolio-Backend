@@ -5,6 +5,7 @@ const sortOrder = z.coerce.number().int().min(0).max(9999).default(0);
 
 export const experiencesResource: ResourceConfig = {
   table: "experiences",
+  updatedAtColumn: "updated_at",
   columns: {
     company: "company",
     role: "role",
@@ -23,6 +24,7 @@ export const experiencesResource: ResourceConfig = {
 
 export const skillsResource: ResourceConfig = {
   table: "skills",
+  updatedAtColumn: "updated_at",
   columns: {
     name: "name",
     category: "category",
@@ -92,6 +94,7 @@ export const projectsResource: ResourceConfig = {
 
 export const educationResource: ResourceConfig = {
   table: "education",
+  updatedAtColumn: "updated_at",
   columns: {
     degree: "degree",
     school: "school",

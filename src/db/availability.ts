@@ -13,7 +13,7 @@ export function ensureDatabaseReady(): Promise<void> {
   if (pendingCheck) return pendingCheck;
 
   const check = retryDatabaseProbe(async () => {
-    await pool.query({ sql: "SELECT 1", timeout: env.DB_CONNECT_TIMEOUT_MS });
+    await pool.query("SELECT 1");
   })
     .then(() => {
       lastVerifiedAt = Date.now();
